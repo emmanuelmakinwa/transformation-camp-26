@@ -63,6 +63,32 @@ module.exports = async function handler(req, res) {
         return json(res, 502, { error: "Unable to generate a fresh account link. Please try again later." });
       }
 
+      // Fail closed if Supabase ignored redirect_to and generated a link for
+      // another destination (commonly the project's Site URL).
+      let generatedRedirect = linkData.redirect_to || linkData.properties?.redirect_to || null;
+      try {
+        const actionUrl = new URL(actionLink);
+        generatedRedirect = generatedRedirect || actionUrl.searchParams.get("redirect_to");
+      } catch {
+        return json(res, 502, { error: "Supabase returned an invalid account link. No email was sent." });
+      }
+      let expectedRedirect;
+      try {
+        expectedRedirect = new URL(redirect).toString();
+      } catch {
+        return json(res, 503, { error: "The administrator invitation destination is misconfigured. No email was sent." });
+      }
+      let actualRedirect;
+      try {
+        actualRedirect = new URL(generatedRedirect).toString();
+      } catch {
+        return json(res, 503, { error: "Supabase did not confirm the configured invitation destination. Add it to Supabase Auth Redirect URLs and try again. No email was sent." });
+      }
+      if (actualRedirect !== expectedRedirect) {
+        console.error("Supabase generated an administrator link with an unexpected redirect destination.");
+        return json(res, 503, { error: "Supabase is not using the configured invitation destination. Check the Supabase Auth Redirect URLs allowlist. No email was sent." });
+      }
+
       const roleLabel = account.role === "super_admin" ? "Super Admin" : "Check-in Staff";
       const safeLink = actionLink.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
       const sent = await fetch("https://api.resend.com/emails", {

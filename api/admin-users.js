@@ -52,7 +52,9 @@ module.exports = async function handler(req, res) {
       const generated = await fetch(process.env.SUPABASE_URL + "/auth/v1/admin/generate_link", {
         method: "POST",
         headers: { apikey: process.env.SUPABASE_SECRET_KEY, Authorization: "Bearer " + process.env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "recovery", email: account.email, options: { redirectTo: redirect } })
+        // GoTrue expects redirect_to at the top level. The previous nested options.redirectTo
+        // was ignored, causing links to fall back to the Supabase project's configured Site URL.
+        body: JSON.stringify({ type: "recovery", email: account.email, redirect_to: redirect })
       });
       const linkData = await generated.json().catch(() => ({}));
       const actionLink = linkData.action_link || linkData.properties?.action_link;

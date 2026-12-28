@@ -22,6 +22,18 @@
       <p id="status" class="message" role="status" aria-live="polite">Select a session, then search by name or phone.</p>
       <div class="table-wrap"><table><thead><tr><th>Attendee</th><th>Registration type</th><th>Phone</th><th>Reference</th><th>Session status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div>
     </section>
+    <section class="panel attendance-report" data-super-admin-only aria-labelledby="attendance-report-title">
+      <div class="report-heading">
+        <div><p class="eyebrow">POST-CAMP FOLLOW-UP</p><h2 id="attendance-report-title">Session attendance report</h2><p class="muted">Review and export everyone checked in for the selected session.</p></div>
+        <button id="export-report" class="button-secondary" type="button" disabled>Export session CSV</button>
+      </div>
+      <div class="report-toolbar">
+        <label for="report-search">Filter this attendance list<input id="report-search" type="search" placeholder="Name, email, phone or reference" autocomplete="off"></label>
+        <div class="report-count"><span>Checked in for this session</span><strong id="report-total">—</strong></div>
+      </div>
+      <p id="report-status" class="message" role="status" aria-live="polite">Loading session attendance…</p>
+      <div class="table-wrap"><table><thead><tr><th>Attendee</th><th>Registration type</th><th>Email</th><th>Phone</th><th>Reference</th><th>Checked in at</th><th>Recorded by</th></tr></thead><tbody id="report-rows"></tbody></table></div>
+    </section>
   </main>
 </div>
 <script src="/admin/admin-shell.js" defer></script>

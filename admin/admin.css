@@ -40,3 +40,19 @@
 .trend-chart{display:block;min-height:0;padding:0;border:0}
 .trend-svg{display:block;width:100%;height:auto;max-height:220px;overflow:visible}
 .trend-svg text{fill:#68736b;font-size:9px}
+
+/* Session attendance reporting */
+.attendance-report{margin-top:20px}
+.report-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:18px}
+.report-heading h2{margin:0 0 8px;font-size:20px;letter-spacing:-.03em}
+.report-heading .muted{margin:0;font-size:13px}
+.report-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) minmax(190px,.45fr);align-items:end;gap:16px;margin-bottom:10px}
+.report-toolbar label{display:block;font-size:13px;font-weight:650;color:#3d4940}
+.report-toolbar input{display:block;width:100%;margin-top:7px;padding:10px;border:1px solid #d5ddd4;border-radius:8px;background:#fff;color:#20251f}
+.report-count{padding:9px 13px;border:1px solid #e5e9e2;border-radius:9px;background:#fafbf9}
+.report-count span{display:block;color:#68736b;font-size:12px}
+.report-count strong{display:block;margin-top:4px;font-size:22px;font-variant-numeric:tabular-nums}
+.attendance-report table{white-space:normal;min-width:850px}
+.attendance-report td{vertical-align:top}
+.attendance-report td:nth-child(3){overflow-wrap:anywhere;max-width:230px}
+@media(max-width:650px){.report-heading{display:block}.report-heading button{margin-top:16px;width:100%}.report-toolbar{grid-template-columns:1fr}.report-count{display:flex;align-items:center;justify-content:space-between;gap:12px}.report-count strong{margin:0}}

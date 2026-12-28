@@ -160,6 +160,7 @@ module.exports = async function handler(req, res) {
   const term = cleanSearch(query.search);
   if (!SESSIONS.has(sessionKey)) return json(res, 400, { error: "Select a valid event session." });
   if (query.report === "1") {
+    if (admin.admin.role !== "super_admin") return json(res, 403, { error: "Only a super administrator can view attendance contact reports." });
     try {
       const report = await loadAttendanceReport(sessionKey);
       return json(res, 200, report);

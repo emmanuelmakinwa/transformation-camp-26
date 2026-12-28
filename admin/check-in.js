@@ -69,12 +69,90 @@
       status.textContent = error.message;
     }
   }
+
+  let reportAttendees = [];
+  let reportTruncated = false;
+  function visibleReportRows() {
+    const term = $("#report-search").value.trim().toLowerCase();
+    if (!term) return reportAttendees;
+    return reportAttendees.filter((person) =>
+      [person.name, person.email, person.phone, person.reference, person.type]
+        .some((value) => String(value || "").toLowerCase().includes(term))
+    );
+  }
+  function renderReport() {
+    const filtered = visibleReportRows();
+    $("#report-total").textContent = String(reportAttendees.length);
+    $("#report-rows").innerHTML = filtered.map((person) =>
+      "<tr><td><strong>" + escape(person.name) + "</strong></td>" +
+      "<td>" + escape(person.type) + "</td>" +
+      "<td>" + escape(person.email || "—") + "</td>" +
+      "<td>" + escape(person.phone || "—") + "</td>" +
+      "<td>" + escape(person.reference || "—") + "</td>" +
+      "<td>" + escape(date(person.checked_in_at)) + "</td>" +
+      "<td>" + escape(person.checked_in_by || "—") + "</td></tr>"
+    ).join("");
+    if (!filtered.length) {
+      $("#report-rows").innerHTML = '<tr><td colspan="7">No attendance records match this filter.</td></tr>';
+    }
+    $("#export-report").disabled = filtered.length === 0;
+  }
+  async function loadReport() {
+    reportAttendees = [];
+    reportTruncated = false;
+    renderReport();
+    $("#report-status").textContent = "Loading attendance records for this session…";
+    try {
+      const query = new URLSearchParams({ session_key: $("#session").value, report: "1" });
+      const data = await api("/api/admin-checkins?" + query);
+      reportAttendees = Array.isArray(data.attendees) ? data.attendees : [];
+      reportTruncated = Boolean(data.truncated);
+      renderReport();
+      $("#report-status").textContent = reportTruncated
+        ? "Showing the first 5,000 records. Refine or request a paginated report before exporting the complete session."
+        : reportAttendees.length
+          ? reportAttendees.length + " attendee(s) checked in for this session."
+          : "No one has been checked in for this session yet.";
+    } catch (error) {
+      $("#report-status").textContent = error.message;
+    }
+  }
+  function csvCell(value) {
+    let text = String(value ?? "");
+    if (/^[\\s]*[=+@\\-]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  function exportReport() {
+    const people = visibleReportRows();
+    if (!people.length) return;
+    const columns = [
+      ["Name", "name"], ["Registration type", "type"], ["Email", "email"],
+      ["Phone", "phone"], ["Registration reference", "reference"],
+      ["Checked in at", "checked_in_at"], ["Recorded by", "checked_in_by"]
+    ];
+    const lines = [
+      columns.map(([label]) => csvCell(label)).join(","),
+      ...people.map((person) => columns.map(([, key]) => csvCell(person[key])).join(","))
+    ];
+    const blob = new Blob(["\\uFEFF" + lines.join("\\r\\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "transformation-camp-" + $("#session").value + "-attendance.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+  $("#report-search").addEventListener("input", renderReport);
+  $("#export-report").addEventListener("click", exportReport);
   $("#search").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 250); });
-  $("#session").addEventListener("change", () => { clearTimeout(timer); search(); });
+  $("#session").addEventListener("change", () => { clearTimeout(timer); search(); loadReport(); });
   $("#refresh").addEventListener("click", search);
   $("#logout").addEventListener("click", async () => {
     try { await fetch("/api/admin-auth", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) }); }
     finally { location.replace("/admin/login"); }
   });
   search();
+  loadReport();
 })();

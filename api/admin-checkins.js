@@ -58,6 +58,57 @@ async function searchAttendees(sessionKey, term) {
   const checked = await checkinsFor(sessionKey, generalRows.map((row) => row.id), ministerRows.map((row) => row.id));
   return [...generalRows, ...ministerRows].map((row) => ({ ...row, ...(checked.get(row.type + ":" + row.id) || { checked_in: false }) }));
 }
+
+async function loadAttendanceReport(sessionKey) {
+  const { data: checkins, response } = await db(
+    "attendee_checkins?select=id,general_registration_id,minister_registration_id,checked_in_at,checked_in_by&session_key=eq." +
+    sessionKey + "&order=checked_in_at.asc",
+    { headers: { Range: "0-4999", Prefer: "count=exact" } }
+  );
+  const countHeader = response.headers.get("content-range") || "";
+  const total = Number(countHeader.split("/")[1] || checkins.length);
+  const generalIds = checkins.map((row) => row.general_registration_id).filter(Boolean);
+  const ministerIds = checkins.map((row) => row.minister_registration_id).filter(Boolean);
+  const people = new Map();
+  const chunks = (items, size = 100) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+  const [generalGroups, ministerGroups] = await Promise.all([
+    Promise.all(chunks(generalIds).map((ids) => ids.length ? db(
+      "registrations?select=id,first_name,last_name,email,phone,registration_reference&id=in.(" + ids.join(",") + ")"
+    ) : Promise.resolve({ data: [] }))),
+    Promise.all(chunks(ministerIds).map((ids) => ids.length ? db(
+      "minister_registrations?select=id,full_name,email,phone,registration_reference&id=in.(" + ids.join(",") + ")"
+    ) : Promise.resolve({ data: [] })))
+  ]);
+  for (const group of generalGroups) for (const row of group.data) {
+    people.set("general:" + row.id, {
+      type: "General attendee",
+      name: [row.first_name, row.last_name].filter(Boolean).join(" "),
+      email: row.email || "",
+      phone: row.phone || "",
+      reference: row.registration_reference || ""
+    });
+  }
+  for (const group of ministerGroups) for (const row of group.data) {
+    people.set("minister:" + row.id, {
+      type: "Pastor / minister",
+      name: row.full_name || "",
+      email: row.email || "",
+      phone: row.phone || "",
+      reference: row.registration_reference || ""
+    });
+  }
+  const attendees = checkins.map((row) => {
+    const key = row.general_registration_id ? "general:" + row.general_registration_id : "minister:" + row.minister_registration_id;
+    const person = people.get(key);
+    return {
+      ...(person || { type: row.general_registration_id ? "General attendee" : "Pastor / minister", name: "Registration unavailable", email: "", phone: "", reference: "" }),
+      checked_in_at: row.checked_in_at,
+      checked_in_by: row.checked_in_by
+    };
+  });
+  return { attendees, total, truncated: total > checkins.length };
+}
+
 async function handlePost(req, res, admin) {
   if (!req.headers.origin || !validOrigin(req)) return json(res, 403, { error: "Forbidden." });
   let body = req.body;
@@ -108,6 +159,15 @@ module.exports = async function handler(req, res) {
   const sessionKey = String(query.session_key || "");
   const term = cleanSearch(query.search);
   if (!SESSIONS.has(sessionKey)) return json(res, 400, { error: "Select a valid event session." });
+  if (query.report === "1") {
+    try {
+      const report = await loadAttendanceReport(sessionKey);
+      return json(res, 200, report);
+    } catch (error) {
+      console.error("Attendance report retrieval failed:", error.status || "unknown");
+      return json(res, 500, { error: "Unable to retrieve this session attendance report right now." });
+    }
+  }
   if (term.length < 2) return json(res, 200, { attendees: [] });
   try {
     const attendees = await searchAttendees(sessionKey, term);

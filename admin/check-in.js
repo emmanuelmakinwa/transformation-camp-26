@@ -72,6 +72,7 @@
 
   let reportAttendees = [];
   let reportTruncated = false;
+  let reportRequest = 0;
   function visibleReportRows() {
     const term = $("#report-search").value.trim().toLowerCase();
     if (!term) return reportAttendees;
@@ -95,9 +96,10 @@
     if (!filtered.length) {
       $("#report-rows").innerHTML = '<tr><td colspan="7">No attendance records match this filter.</td></tr>';
     }
-    $("#export-report").disabled = filtered.length === 0;
+    $("#export-report").disabled = filtered.length === 0 || reportTruncated;
   }
   async function loadReport() {
+    const current = ++reportRequest;
     reportAttendees = [];
     reportTruncated = false;
     renderReport();
@@ -105,6 +107,7 @@
     try {
       const query = new URLSearchParams({ session_key: $("#session").value, report: "1" });
       const data = await api("/api/admin-checkins?" + query);
+      if (current !== reportRequest) return;
       reportAttendees = Array.isArray(data.attendees) ? data.attendees : [];
       reportTruncated = Boolean(data.truncated);
       renderReport();
@@ -114,12 +117,13 @@
           ? reportAttendees.length + " attendee(s) checked in for this session."
           : "No one has been checked in for this session yet.";
     } catch (error) {
+      if (current !== reportRequest) return;
       $("#report-status").textContent = error.message;
     }
   }
   function csvCell(value) {
     let text = String(value ?? "");
-    if (/^[\\s]*[=+@\\-]/.test(text)) text = "'" + text;
+    if (/^[\s]*[=+@\-]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
   function exportReport() {

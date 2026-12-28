@@ -62,6 +62,7 @@
       person.checked_in_at = data.checkin.checked_in_at;
       person.checked_in_by = data.checkin.checked_in_by;
       render();
+      loadReport();
       status.textContent = data.already_checked_in ? "This attendee was already checked in for this session." : "Check-in recorded successfully.";
     } catch (error) {
       button.disabled = false;
@@ -152,7 +153,7 @@
   $("#export-report").addEventListener("click", exportReport);
   $("#search").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 250); });
   $("#session").addEventListener("change", () => { clearTimeout(timer); search(); loadReport(); });
-  $("#refresh").addEventListener("click", search);
+  $("#refresh").addEventListener("click", () => { search(); loadReport(); });
   $("#logout").addEventListener("click", async () => {
     try { await fetch("/api/admin-auth", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) }); }
     finally { location.replace("/admin/login"); }
